@@ -21,9 +21,14 @@ import {
 import { summarizeByGroup } from "@/lib/notify/summarize"
 import { buildCalendarEvent, buildSummaryMessage } from "@/lib/notify/message"
 import { sendKakaoMemo } from "@/lib/notify/kakao"
+import { sendTrendSignalNotification } from "@/lib/notify/trend-signal-notify"
 import { sendSlackMessage } from "@/lib/notify/slack"
 import { createInvestmentSummaryEvent } from "@/lib/notify/calendar"
 import type { NotifyResult } from "@/lib/notify/types"
+import {
+  collectTrendPrices,
+  type TrendPriceCollectResult,
+} from "@/lib/trend-signal/collect-prices"
 
 type NotificationStatus =
   | { status: "fulfilled"; success: boolean; error?: string }
@@ -86,6 +91,27 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const isDryRun = searchParams.get("dryRun") === "true"
 
+  // Task 012: 시세(Yahoo)는 구글시트와 무관한 외부 소스라, 시트 조회가 실패해도 수집되도록
+  // 시트 처리보다 먼저 독립 실행한다. 실패는 응답에만 남기고 기존 수집·알림에는 영향을 주지 않는다.
+  let trendPrices: TrendPriceCollectResult | undefined
+  let trendPriceError: string | undefined
+  try {
+    trendPrices = await collectTrendPrices({ now: new Date(), dryRun: isDryRun })
+  } catch (error) {
+    console.error("[cron/collect] 시세 수집 실패:", error)
+    trendPriceError = String(error)
+  }
+  const trendPriceResponse = {
+    ...(trendPrices ? { trendPrices } : {}),
+    ...(trendPriceError ? { trendPriceError } : {}),
+  }
+
+  // Task 012-10: 매수/매도 분석 카카오톡 알림. 시트 수집 성공·실패와 관계없이 마지막에 보낸다
+  // (기존 실적 알림 다음 순서). 실패는 결과 객체로만 남는다. dryRun은 보내지 않고 미리보기만 응답한다.
+  const notifyTrendSignal = async () => ({
+    trendNotification: await sendTrendSignalNotification(new Date(), { dryRun: isDryRun }),
+  })
+
   try {
     const rawRows = await fetchInvestmentSheetRows()
     const sheetRows = parseInvestmentSheet(rawRows)
@@ -132,6 +158,8 @@ export async function GET(request: Request) {
         stockHoldingRawRowCount: stockHoldingRawRows.length,
         parsedStockHoldingRows: stockHoldingRows,
         ...(stockHoldingFetchError ? { stockHoldingFetchError } : {}),
+        ...trendPriceResponse,
+        ...(await notifyTrendSignal()),
       })
     }
 
@@ -151,8 +179,17 @@ export async function GET(request: Request) {
       notifications = { error: String(notifyError) }
     }
 
-    return Response.json({ success: true, ...result, notifications })
+    return Response.json({
+      success: true,
+      ...result,
+      notifications,
+      ...trendPriceResponse,
+      ...(await notifyTrendSignal()),
+    })
   } catch (error) {
-    return Response.json({ success: false, error: String(error) }, { status: 500 })
+    return Response.json(
+      { success: false, error: String(error), ...trendPriceResponse, ...(await notifyTrendSignal()) },
+      { status: 500 }
+    )
   }
 }
