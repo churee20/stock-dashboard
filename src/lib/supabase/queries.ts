@@ -4,17 +4,20 @@ import type {
   AccountSnapshotRow,
   AssetClassSnapshotRow,
   DividendSnapshotRow,
+  StockDailyPriceRow,
   StockHoldingSnapshotRow,
 } from "@/lib/types/database"
 import type { Account, AccountSnapshot } from "@/lib/types/account"
 import type { AssetClassSnapshot } from "@/lib/types/dashboard"
 import type { DividendSnapshot } from "@/lib/types/dividend"
 import type { StockHoldingSnapshot } from "@/lib/types/stock-holding"
+import type { DailyPrice } from "@/lib/types/trend-signal"
 import {
   mapAccountRowToAccount,
   mapAssetClassSnapshotRowToItem,
   mapDividendSnapshotRowToItem,
   mapSnapshotRowToSnapshot,
+  mapStockDailyPriceRowToDailyPrice,
   mapStockHoldingRowToItem,
 } from "@/lib/types/mappers"
 
@@ -23,15 +26,26 @@ import {
 // 페이지 경계에서 행이 누락/중복되지 않도록 정렬 컬럼 + id(고유값) 순으로 정렬을 고정한다.
 const PAGE_SIZE = 1000
 
+// selectAllRows의 선택 필터. 기존 호출부는 넘기지 않으므로 동작이 그대로다.
+interface SelectAllRowsFilters {
+  /** column IN (values) */
+  in?: { column: string; values: readonly string[] }
+  /** column >= value */
+  gte?: { column: string; value: string }
+}
+
 async function selectAllRows<T>(
   table: string,
-  orderColumns: string[] = []
+  orderColumns: string[] = [],
+  filters: SelectAllRowsFilters = {}
 ): Promise<T[]> {
   const supabase = createSupabaseServerClient()
   const rows: T[] = []
 
   for (let from = 0; ; from += PAGE_SIZE) {
     let query = supabase.from(table).select("*")
+    if (filters.in) query = query.in(filters.in.column, [...filters.in.values])
+    if (filters.gte) query = query.gte(filters.gte.column, filters.gte.value)
     for (const column of [...orderColumns, "id"]) {
       query = query.order(column, { ascending: true })
     }
@@ -179,4 +193,49 @@ export async function getLatestStockHoldingSnapshots(): Promise<
   if (!latestDate) return []
 
   return getStockHoldingSnapshotsByDate(latestDate)
+}
+
+// Task 012: 종목별 확정 종가를 fromDate 이후로 조회한다(날짜 오름차순).
+// 9종목 × 1년이면 1000행을 넘으므로 selectAllRows 페이지네이션을 사용한다.
+export async function getStockDailyPrices(
+  tickers: readonly string[],
+  fromDate: string
+): Promise<Map<string, DailyPrice[]>> {
+  const result = new Map<string, DailyPrice[]>(tickers.map((ticker) => [ticker, []]))
+  if (tickers.length === 0) return result
+
+  const rows = await selectAllRows<StockDailyPriceRow>(
+    "stock_daily_prices",
+    ["ticker", "trade_date"],
+    {
+      in: { column: "ticker", values: tickers },
+      gte: { column: "trade_date", value: fromDate },
+    }
+  )
+  for (const row of rows) {
+    result.get(row.ticker)?.push(mapStockDailyPriceRowToDailyPrice(row))
+  }
+  return result
+}
+
+// Task 012: 종목별 마지막 저장 거래일(증분 수집 시작점). 저장 이력이 없는 종목은 결과에 없다.
+export async function getLatestTradeDates(
+  tickers: readonly string[]
+): Promise<Map<string, string>> {
+  const supabase = createSupabaseServerClient()
+  const entries = await Promise.all(
+    tickers.map(async (ticker) => {
+      const { data, error } = await supabase
+        .from("stock_daily_prices")
+        .select("trade_date")
+        .eq("ticker", ticker)
+        .order("trade_date", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) throw error
+      const row = data as Pick<StockDailyPriceRow, "trade_date"> | null
+      return row ? ([ticker, row.trade_date] as const) : null
+    })
+  )
+  return new Map(entries.filter((entry) => entry !== null))
 }

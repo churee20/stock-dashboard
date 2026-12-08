@@ -1,0 +1,70 @@
+import { SignalLabelList } from "@/components/trend-signal/signal-label-list"
+import { Badge } from "@/components/ui/badge"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { formatPrice } from "@/lib/format/round"
+import type { SignalEvent } from "@/lib/types/trend-signal"
+
+interface SignalHistoryTableProps {
+  /** 최신순으로 정렬된 신호 내역 */
+  events: readonly SignalEvent[]
+}
+
+function PriceCell({ value, currency }: { value: number | null; currency: SignalEvent["currency"] }) {
+  return (
+    <TableCell className="text-right tabular-nums">
+      {value === null ? "-" : formatPrice(value, currency)}
+    </TableCell>
+  )
+}
+
+// 신호 발생 내역 표 (요구사항 8-3). 모바일에서는 가로 스크롤, 행이 많으면 세로 스크롤
+export function SignalHistoryTable({ events }: SignalHistoryTableProps) {
+  if (events.length === 0) {
+    return <p className="py-8 text-center text-sm text-muted-foreground">신호 발생 내역이 없습니다.</p>
+  }
+
+  return (
+    <div className="max-h-[480px] w-full overflow-auto rounded-md border border-border">
+      <Table>
+        <TableHeader className="sticky top-0 bg-background">
+          <TableRow>
+            <TableHead>날짜</TableHead>
+            <TableHead>종목</TableHead>
+            <TableHead>신호</TableHead>
+            <TableHead className="text-right">종가</TableHead>
+            <TableHead className="text-right">MA5</TableHead>
+            <TableHead className="text-right">MA20</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {events.map((event) => (
+            <TableRow key={`${event.date}-${event.ticker}`}>
+              <TableCell className="tabular-nums whitespace-nowrap">
+                {event.date}
+                {event.provisional && (
+                  <Badge variant="outline" className="ml-1">
+                    잠정
+                  </Badge>
+                )}
+              </TableCell>
+              <TableCell className="whitespace-nowrap">{event.tickerName}</TableCell>
+              <TableCell>
+                <SignalLabelList signals={event.signals} />
+              </TableCell>
+              <PriceCell value={event.close} currency={event.currency} />
+              <PriceCell value={event.ma5} currency={event.currency} />
+              <PriceCell value={event.ma20} currency={event.currency} />
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}

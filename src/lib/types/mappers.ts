@@ -3,12 +3,14 @@ import type {
   AccountSnapshotRow,
   AssetClassSnapshotRow,
   DividendSnapshotRow,
+  StockDailyPriceRow,
   StockHoldingSnapshotRow,
 } from "@/lib/types/database"
 import type { Account, AccountSnapshot, AccountType } from "@/lib/types/account"
 import type { AssetClassSnapshot } from "@/lib/types/dashboard"
 import type { DividendSnapshot } from "@/lib/types/dividend"
 import type { StockHoldingSnapshot } from "@/lib/types/stock-holding"
+import type { DailyPrice, MarketCode } from "@/lib/types/trend-signal"
 import type {
   SheetAccountRow,
   SheetAssetClassRow,
@@ -171,6 +173,31 @@ export function mapSheetRowToStockHoldingSnapshotInsert(
     cumulative_dividend: sheetRow.cumulativeDividend,
     cumulative_profit: sheetRow.cumulativeProfit,
     total_return_rate: sheetRow.totalReturnRate,
+    collected_at: collectedAt,
+  }
+}
+
+// Task 012: stock_daily_prices Row → 계산용 DailyPrice
+// numeric 컬럼은 드라이버 설정에 따라 문자열로 올 수 있어 Number()로 변환한다.
+export function mapStockDailyPriceRowToDailyPrice(row: StockDailyPriceRow): DailyPrice {
+  return {
+    date: row.trade_date,
+    close: Number(row.close),
+  }
+}
+
+export function mapDailyPriceToStockDailyPriceInsert(
+  price: DailyPrice,
+  ticker: string,
+  market: MarketCode,
+  collectedAt: string
+): Omit<StockDailyPriceRow, "id"> {
+  return {
+    ticker,
+    market,
+    trade_date: price.date,
+    close: price.close,
+    source: "yahoo",
     collected_at: collectedAt,
   }
 }

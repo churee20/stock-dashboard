@@ -25,6 +25,9 @@
   --color-chart-1: var(--chart-1);
   --color-profit-positive: var(--profit-positive);
   --color-profit-negative: var(--profit-negative);
+  --color-signal-buy: var(--signal-buy);
+  --color-signal-sell: var(--signal-sell);
+  --color-trend-up-area: var(--trend-up-area);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -76,6 +79,11 @@
   --chart-5: oklch(0.65 0.22 320);
   --profit-positive: oklch(0.63 0.24 25);
   --profit-negative: oklch(0.55 0.2 255);
+  /* Task 012 매수/매도 분석: 매수·돌파 = 빨강, 매도·이탈 = 파랑 (앱 손익 색과 같은 계열) */
+  --signal-buy: var(--profit-positive);
+  --signal-sell: var(--profit-negative);
+  /* 상승 추세(trendUp) 구간 배경: 상승 계열 빨강을 아주 연하게 */
+  --trend-up-area: oklch(0.63 0.24 25 / 0.07);
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
@@ -113,6 +121,9 @@
   --chart-5: oklch(0.7 0.2 320);
   --profit-positive: oklch(0.68 0.22 25);
   --profit-negative: oklch(0.65 0.18 255);
+  --signal-buy: var(--profit-positive);
+  --signal-sell: var(--profit-negative);
+  --trend-up-area: oklch(0.68 0.22 25 / 0.12);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -129,6 +140,13 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* 스크롤바·폼 컨트롤 등 브라우저 기본 UI도 테마에 맞춘다 */
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
   }
   html {
     @apply font-sans;

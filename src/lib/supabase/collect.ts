@@ -1,5 +1,9 @@
 import { createSupabaseServerClient } from "@/lib/supabase/client"
-import type { AccountRow, AccountSnapshotRow } from "@/lib/types/database"
+import type {
+  AccountRow,
+  AccountSnapshotRow,
+  StockDailyPriceRow,
+} from "@/lib/types/database"
 import type {
   SheetAccountRow,
   SheetAssetClassRow,
@@ -285,4 +289,19 @@ export async function collectFromSheet(
     upsertedStockHoldingCount,
     ...(stockHoldingError ? { stockHoldingError } : {}),
   }
+}
+
+// Task 012: stock_daily_prices에 (ticker, trade_date) 기준 upsert. 같은 날을 다시 받으면 종가를 갱신한다.
+export async function upsertStockDailyPrices(
+  rows: Omit<StockDailyPriceRow, "id">[]
+): Promise<{ upserted: number }> {
+  if (rows.length === 0) return { upserted: 0 }
+
+  const supabase = createSupabaseServerClient()
+  const { error } = await supabase
+    .from("stock_daily_prices")
+    .upsert(rows, { onConflict: "ticker,trade_date" })
+  if (error) throw error
+
+  return { upserted: rows.length }
 }

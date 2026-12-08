@@ -60,3 +60,14 @@ export interface StockHoldingSnapshotRow {
   total_return_rate: number
   collected_at: string
 }
+
+// Task 012: 종목별 확정 일별 종가 캐시
+export interface StockDailyPriceRow {
+  id: string
+  ticker: string
+  market: "KR" | "US"
+  trade_date: string
+  close: number
+  source: string
+  collected_at: string
+}

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 
 const navItems = [
   { href: "/", label: "현재 실적" },
+  { href: "/trend-signal", label: "매수/매도 분석" },
   { href: "/investment-return", label: "투자 수익" },
   { href: "/daily", label: "일별 실적" },
   { href: "/weekly", label: "주별 실적" },
