@@ -1,25 +1,33 @@
 "use client"
 
 import { usePathname, useRouter } from "next/navigation"
-import { useTransition } from "react"
+import { useMemo, useState, useTransition } from "react"
 
 import { SignalHistoryTable } from "@/components/trend-signal/signal-history-table"
 import { TrendSignalChart } from "@/components/trend-signal/trend-signal-chart"
+import {
+  ALL_TICKERS,
+  TrendSignalFilterBar,
+  type TrendSignalFilterValue,
+} from "@/components/trend-signal/trend-signal-filter-bar"
 import { TrendRuleDescription } from "@/components/trend-signal/trend-rule-description"
 import { TrendSummaryCard } from "@/components/trend-signal/trend-summary-card"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import type { MarketView, SignalEvent, TrendSignalViewData } from "@/lib/types/trend-signal"
+import {
+  defaultYearMonthRange,
+  filterByYearMonthRange,
+  yearOptionsFromDates,
+} from "@/lib/trend-signal/filter"
+import type { MarketView, SignalEvent, TickerView, TrendSignalViewData } from "@/lib/types/trend-signal"
 
 interface TrendSignalViewContainerProps {
   data: TrendSignalViewData
 }
 
-// 시장 내 전 종목의 신호를 최신순으로 합친다 (같은 날은 설정 순서 유지)
-function mergeEvents(market: MarketView): SignalEvent[] {
-  return market.tickers
-    .flatMap((ticker) => ticker.events)
-    .sort((a, b) => b.date.localeCompare(a.date))
+// 종목들의 신호를 최신순으로 합친다 (같은 날은 설정 순서 유지)
+function mergeEvents(tickers: readonly TickerView[]): SignalEvent[] {
+  return tickers.flatMap((ticker) => ticker.events).sort((a, b) => b.date.localeCompare(a.date))
 }
 
 interface IntradaySwitchProps {
@@ -55,6 +63,63 @@ function IntradaySwitch({ market, checked, pending, onChange }: IntradaySwitchPr
         </p>
       )}
     </div>
+  )
+}
+
+// 조회 조건(종목·연월 범위)을 적용한 차트와 신호 발생 내역.
+// 지표·신호는 전체 기간으로 계산된 값을 그대로 두고 표시 범위만 줄인다 (요약 카드는 항상 최신 상태)
+function FilteredMarketSection({ market }: { market: MarketView }) {
+  const allDates = useMemo(
+    () => market.tickers.flatMap((ticker) => ticker.points.map((point) => point.date)),
+    [market.tickers]
+  )
+  const yearOptions = useMemo(() => yearOptionsFromDates(allDates), [allDates])
+  const [filter, setFilter] = useState<TrendSignalFilterValue | null>(() => {
+    const range = defaultYearMonthRange(allDates)
+    return range ? { ticker: ALL_TICKERS, range } : null
+  })
+
+  const tickers = useMemo(() => {
+    if (!filter) return market.tickers
+    const selected =
+      filter.ticker === ALL_TICKERS
+        ? market.tickers
+        : market.tickers.filter((ticker) => ticker.code === filter.ticker)
+    return selected.map((ticker) => ({
+      ...ticker,
+      points: filterByYearMonthRange(ticker.points, filter.range),
+      events: filterByYearMonthRange(ticker.events, filter.range),
+    }))
+  }, [market.tickers, filter])
+
+  const chartTickers = tickers.filter((ticker) => ticker.points.length > 0)
+
+  return (
+    <>
+      {filter && (
+        <TrendSignalFilterBar
+          tickers={market.tickers}
+          yearOptions={yearOptions}
+          value={filter}
+          onChange={setFilter}
+        />
+      )}
+
+      {/* 종목별 차트 (요구사항 8-2: 종목당 1개, 세로 나열) */}
+      <section className="flex flex-col gap-6">
+        <h2 className="text-lg font-semibold">종목별 차트</h2>
+        {chartTickers.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">조회 조건에 해당하는 시세가 없습니다.</p>
+        ) : (
+          chartTickers.map((ticker) => <TrendSignalChart key={ticker.code} ticker={ticker} />)
+        )}
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-lg font-semibold">신호 발생 내역</h2>
+        <SignalHistoryTable events={mergeEvents(tickers)} />
+      </section>
+    </>
   )
 }
 
@@ -107,20 +172,7 @@ export function TrendSignalViewContainer({ data }: TrendSignalViewContainerProps
               ))}
             </section>
 
-            {/* 종목별 차트 (요구사항 8-2: 종목당 1개, 세로 나열) */}
-            <section className="flex flex-col gap-6">
-              <h2 className="text-lg font-semibold">종목별 차트</h2>
-              {market.tickers
-                .filter((ticker) => ticker.points.length > 0)
-                .map((ticker) => (
-                  <TrendSignalChart key={ticker.code} ticker={ticker} />
-                ))}
-            </section>
-
-            <section className="flex flex-col gap-2">
-              <h2 className="text-lg font-semibold">신호 발생 내역</h2>
-              <SignalHistoryTable events={mergeEvents(market)} />
-            </section>
+            <FilteredMarketSection market={market} />
           </TabsContent>
         ))}
       </Tabs>
