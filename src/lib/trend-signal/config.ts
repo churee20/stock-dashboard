@@ -20,8 +20,9 @@ export const trendSignalConfig: TrendSignalConfig = {
     US: { timezone: "America/New_York", open: "09:30", close: "16:00", confirmAfter: "16:30", currency: "USD", priceDigits: 4 },
   },
   startDate: "2026-01-01",
-  // 워밍업 40거래일을 주말·휴장 포함해 넉넉히 확보하기 위한 달력 일수
-  warmupCalendarDays: 70,
+  // 워밍업 달력 일수. 지지·저항(120거래일 + 스윙 5일)과 MA60을 표시 첫날부터 계산하도록
+  // 약 130거래일을 확보한다 (2026-12-10 70일 → 200일, 2025-06-16부터 시세 보충)
+  warmupCalendarDays: 200,
   shortMa: 5,
   longMa: 20,
   slopeLookback: 5,

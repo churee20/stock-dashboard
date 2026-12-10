@@ -198,7 +198,7 @@ describe("collectTrendPrices", () => {
 
     expect(result.perTicker).toEqual([
       { ticker: "005930", market: "KR", requestedFrom: "2026-12-05", requestedTo: "2026-12-08", fetched: 1, upserted: 1, firstDate: "2026-12-05", lastDate: "2026-12-05" },
-      { ticker: "QLD", market: "US", requestedFrom: "2025-10-23", requestedTo: "2026-12-07", fetched: 1, upserted: 1, firstDate: "2025-10-23", lastDate: "2025-10-23" },
+      { ticker: "QLD", market: "US", requestedFrom: "2025-06-15", requestedTo: "2026-12-07", fetched: 1, upserted: 1, firstDate: "2025-06-15", lastDate: "2025-06-15" },
     ])
     expect(deps.upsertPrices).toHaveBeenCalledWith([
       { ticker: "005930", market: "KR", trade_date: "2026-12-05", close: 100, ...NO_OHLCV, source: "yahoo", collected_at: now.toISOString() },

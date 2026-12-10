@@ -41,7 +41,7 @@ export interface TrendSignalConfig extends TrendSignalParams {
   markets: Record<MarketCode, MarketConfig>
   /** 표시·백테스트 시작일 */
   startDate: string
-  /** 최초 수집 시 시작일보다 앞서 받는 달력 일수 (워밍업 40거래일 확보용) */
+  /** 시작일보다 앞서 받는 달력 일수 (워밍업: MA60·지지저항 계산용 약 130거래일) */
   warmupCalendarDays: number
 }
 
