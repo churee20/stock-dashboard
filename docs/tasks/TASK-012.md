@@ -1,6 +1,6 @@
 # Task 012: "매수/매도 분석" 메뉴 신규 개발 (반도체 종목 이동평균 추세 신호) ✅
 
-> 상태: 012-1~012-8, 012-10 완료 (2026-12-08). 012-9(선택)는 사용자 확인 후 진행. 배포 완료, 운영 확인 완료 (2026-12-09)
+> 상태: 012-1~012-8, 012-10 완료 (2026-12-08), 012-11 (12-09), 012-12 (12-10) 완료. 012-9(선택), 012-13(후속)은 사용자 요청 시 진행. 012-10까지 배포·운영 확인 완료 (2026-12-09)
 
 ## 개요
 - **목표**: 국내 3종목(TIGER 반도체TOP10 `396500`, 삼성전자 `005930`, SK하이닉스 `000660`)과 미국 6종목(`QLD`, `USD`, `SOXL`, `SOXX`, `QQQM`, `SPYM`)의 일별 종가로 MA5·MA20, 개별 신호(5일선 매수·이탈, 20일선 돌파·이탈), 추세추종 상태 머신, 백테스트(누적 수익률·MDD·승률·보유 비중, Buy&Hold 비교)를 계산해 신규 메뉴 "매수/매도 분석"에 보여준다. 투자 판단 참고용이며 자동 매매는 하지 않는다.
@@ -92,6 +92,22 @@
 
 ---
 
+### 012-12. OHLCV 수집과 캔들 유형 표시 (2026-12-10, 차트·캔들 지침 반영 요청) ✅
+> 근거: `01.요구사항/TIGER반도체TOP10_차트캔들_지침_반영요청.md` 2-1. 범위는 사용자 선택으로 요청 3개(문서 수정, 요약 카드·신호 내역에 캔들 유형)만
+- [x] 마이그레이션 `20261210000000_add_ohlcv_to_stock_daily_prices.sql` (open/high/low numeric, volume bigint, nullable) — *사용자 승인 후 12-10 운영 적용*
+- [x] Yahoo 파서가 시가·고가·저가(시장 소수 자리)·거래량(정수) 저장, 없거나 0 이하면 null. 매퍼·Row 타입 반영
+- [x] 기존 9종목 전체 기간 재수집 — *dry-run에서 종가 차이 0건 확인 후 저장된 날짜만 upsert. 2,532행 모두 OHLCV 채움*
+- [x] `lib/trend-signal/candles.ts` `classifyCandles()`: 지침 2-1(참조 구현 `typ()`)과 같은 순서 — 판정제외 → 도지(body ≤ 0.1·range) → 장대양봉/장대음봉(body ≥ 1.5·직전 10일 평균 몸통 그리고 ≥ 0.6·range) → 양봉/음봉. 평균 몸통은 워밍업 포함 전체 시세로 계산
+- [x] 요약 카드 "캔들" 줄, 신호 발생 내역 "판단" 다음 "캔들" 열, 차트 툴팁 캔들 줄 (`candle-label.tsx`, 색: 양봉 계열 빨강·음봉 계열 파랑·도지 보조색, 장대는 굵게)
+- [x] 장중 잠정 행: `fetchYahooQuote`가 당일 봉 시가·고가·저가·거래량을 함께 받아 캔들 유형 계산
+- [x] 테스트 104개(캔들 유형 6, OHLCV 파싱·장중 각 1 추가), typecheck·lint 통과. 로컬 화면 확인 — *12/09 TIGER 음봉(O 26,060 C 25,895), 12/04 3종목 장대음봉, 11/30 장대양봉, 12/10 14:08 장중 잠정 행 캔들 표시, 콘솔 오류 없음*
+
+### 012-13. (후속) 차트·캔들 지침 나머지
+- [ ] MA60·이평 배열·거래량(VMA20, vr) (지침 2-2, 2-3)
+- [ ] 캔들 패턴 6종·확인·등급 (3장), 지지·저항·손절·손익비 (2-4)
+- [ ] E안+캔들 매매 규칙(`rule` 선택, 기존 추세 규칙 유지) (4장), 카카오톡 형식(5장)
+- [ ] 참조 구현 일치·회귀 테스트 (8장)
+
 ## 수락 기준
 
 1. [x] 요구사항 10절 기준값(12/8 MA, 신호 횟수, 추세 백테스트 결과)이 단위 테스트로 모두 일치
@@ -118,6 +134,8 @@
 - `src/components/trend-signal/trend-signal-view-container.tsx`, `trend-summary-card.tsx`, `trend-signal-chart.tsx`, `signal-history-table.tsx`, `trend-rule-description.tsx`, `signal-label-list.tsx`
 - `src/components/ui/switch.tsx`
 - `src/lib/notify/trend-signal-message.ts`, `trend-signal-notify.ts`, `__tests__/trend-signal-message.test.ts`
+- `src/lib/trend-signal/filter.ts`, `src/components/trend-signal/trend-signal-filter-bar.tsx` (012-11)
+- `supabase/migrations/20261210000000_add_ohlcv_to_stock_daily_prices.sql`, `src/lib/trend-signal/candles.ts`, `__tests__/candles.test.ts`, `src/components/trend-signal/candle-label.tsx` (012-12)
 - `vitest.config.mts`
 
 ### 수정
@@ -149,4 +167,5 @@
 - fixture 수집 스크립트는 리포지토리에 보관하지 않음
 
 ## 다음 단계
+- 012-13: 차트·캔들 지침 나머지(패턴·지지저항·E안+캔들·카카오 형식), 사용자 요청 시
 - 확장 후보(요구사항 11절): 화면에서 종목 추가·삭제, 파라미터 비교, 신호 발생 시 카카오톡 알림, 포트폴리오 성과

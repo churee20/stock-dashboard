@@ -113,6 +113,7 @@ alter table public.stock_daily_prices enable row level security;
 - `close` 타입은 기존 테이블 관례(`numeric`)를 따른다. 국내는 원 단위 정수, 미국은 달러 소수 4자리로 반올림해 저장한다 (D3, D10).
 - 국내 코드(숫자 6자리)와 미국 심볼(영문)은 겹치지 않으므로 유니크 키는 `(ticker, trade_date)`를 유지한다.
 - 적용은 기존처럼 **사용자 승인 후** Supabase MCP `apply_migration`으로 한다.
+- **012-12 추가 (2026-12-10)**: `20261210000000_add_ohlcv_to_stock_daily_prices.sql`로 `open`·`high`·`low`(numeric, > 0)와 `volume`(bigint, ≥ 0) 컬럼을 nullable로 추가했다. 캔들 유형 계산용이다. Yahoo `indicators.quote`의 open/high/low/volume을 종가와 같은 소수 자리로 저장하고, 값이 없으면 null이다. 기존 2,532행은 같은 기간을 Yahoo에서 다시 받아 채웠다(종가 차이 0건).
 
 ### 4.2 타입·매퍼
 
@@ -276,6 +277,7 @@ export const trendSignalConfig = {
 - 최근 개별 신호와 날짜
 - 추세 규칙 상태: `보유 중 (매수 YYYY-MM-DD)` / `관망 (매도 YYYY-MM-DD)` / 오늘 신호면 `다음 거래일 매수·매도`
 - 추세 규칙 누적 수익률 + Buy&Hold 수익률 (`TableRowProfitCell` 재사용 또는 같은 규칙)
+- **캔들 유형 (012-12)**: 마지막 거래일의 캔들 유형(도지/장대양봉/장대음봉/양봉/음봉/판정제외). 장중 잠정 행은 Yahoo 당일 봉의 시가·고가·저가로 계산
 
 ### 6.2 종목별 차트 `TrendSignalChart` (`trend-signal-chart.tsx`, 종목당 1개 세로 나열)
 
@@ -288,13 +290,13 @@ export const trendSignalConfig = {
   - 20일선 돌파 ▲ `--signal-buy`(빨강, 종가 아래), 20일선 이탈 ▼ `--signal-sell`(파랑, 종가 위)
   - 5일선 매수 ● MA5 색(종가 아래, 같은 날 20일선 돌파가 있으면 그 밑으로 오프셋)
 - 추세 신호: `ReferenceLine` 세로 점선 + 상단 "매수"(빨강)/"매도"(파랑) 라벨, 줄 배치는 `layoutSignalLabels()`
-- 툴팁: 기존 `ChartTooltip` + 커스텀 content (날짜, 종가, MA5, MA20, 추세 상태, 보유 여부, 그날의 신호)
+- 툴팁: 기존 `ChartTooltip` + 커스텀 content (날짜, 종가, MA5, MA20, 추세 상태, 보유 여부, 캔들 유형(012-12), 그날의 신호)
 - Y축: 종목별 자동 범위(`domain={["auto","auto"]}`) + 천 단위 콤마, `width={80}`(기존 Y축 잘림 수정 관례)
 - **가로 스크롤 없이 컨테이너 폭에 맞춤** (기존 차트는 `data.length × 80px` 가로 스크롤 방식이지만, 이 차트는 약 230거래일이라 스크롤하면 추세가 안 보임). X축 눈금은 월 단위로 줄임. 높이: 모바일 `h-64`, 데스크톱 `h-80`
 
 ### 6.3 신호 발생 내역 표 `SignalHistoryTable` (`signal-history-table.tsx`)
 - shadcn `Table`, `w-full overflow-x-auto` 래퍼 (기존 테이블 패턴)
-- 컬럼: 날짜, 종목, 신호, 종가, MA5, MA20 — 최신순
+- 컬럼: 날짜, 종목, 신호, 판단(012-11), 캔들(012-12), 종가, MA5, MA20 — 최신순
 - 같은 날·같은 종목의 신호 여러 개는 `" · "`로 이어 붙임
 - 표시 신호: 5일선 매수, 5일선 이탈, 20일선 돌파, 20일선 이탈, 추세 매수, 추세 매도 (`cross5up`은 표시 안 함)
 - 종목 필터가 필요하면 기존 `*-multi-select` 패턴 재사용 (선택 사항)
@@ -383,6 +385,9 @@ export const trendSignalConfig = {
 | 012-8 | 통합 검증 (dry-run, 브라우저, build) + 문서 갱신 (ROADMAP, TASK-012) | 검증 기록 | 전체 |
 | 012-9 (선택) | 비교 규칙 백테스트 (5일선, 20일선, 골든/데드크로스) 표시 | 조건 함수 3종 + 비교 표 | 012-2 |
 | 012-10 ✅ | 매수/매도 분석 카카오톡 알림 (12-08 추가 요청): cron 수집 후 국내·미국 요약 2건 전송 | `lib/notify/trend-signal-message.ts`, `trend-signal-notify.ts`, `route.ts` 수정 | 012-8 |
+| 012-11 ✅ | 조회 조건(종목명, 연월 ~ 연월)과 신호 내역 판단 열(매수/관망/매도) (12-09 추가 요청) | `lib/trend-signal/filter.ts`, `trend-signal-filter-bar.tsx` | 012-4 |
+| 012-12 ✅ | OHLCV 수집과 캔들 유형 표시 (12-10, 차트·캔들 지침 2-1): 요약 카드·신호 내역·차트 툴팁 | 마이그레이션, `lib/trend-signal/candles.ts`, `candle-label.tsx` | 012-3 |
+| 012-13 (후속) | 차트·캔들 지침 나머지: MA60·배열·거래량, 캔들 패턴 6종·확인·등급, 지지·저항, E안+캔들 규칙, 카카오 형식 | `indicators`, `candles`, `levels`, `strategy` | 012-12 |
 
 - shrimp-task-manager에 등록할 때는 `split_tasks`를 append 모드로 사용하고, 등록 직후 `docs/tasks/TASK-012.md`를 생성한다. 하위 작업 완료마다 `ROADMAP.md`와 `TASK-012.md`를 갱신한다.
 
@@ -421,4 +426,5 @@ export const trendSignalConfig = {
 | D9 | 장중 데이터 정책 | 현지 오늘 행은 시장 마감(KR 15:30 KST, US 16:00 ET) 이후 확정 종가만 저장, 장중 가격은 저장 안 함 |
 | D10 | 미국 종목 추가 (2026-12-08) | **QLD, USD, SOXL, SOXX, QQQM, SPYM** 6종목 추가 (요청의 `SOX`→SOXL, `QQM`→QQQM으로 확정, SOXX는 추가 요청). 가격은 Yahoo `close`, 거래소 현지 날짜, 소수 4자리 저장. 기준값은 없고 012-1 계산 결과를 회귀 기준으로 사용 |
 | D11 | 화면 구성 (9종목) | 국내/미국 시장 탭 (기존 `Tabs` 패턴) — 사용자 이의 시 변경 |
+| D13 | 차트·캔들 지침 반영 범위 (2026-12-10) | 사용자 선택으로 **캔들 유형 표시(지침 2-1)와 OHLCV 수집만** 012-12로 진행. 패턴·지지저항·E안+캔들·카카오 형식은 012-13 후속 과제. 판단 열은 기존 추세 규칙 그대로. OHLCV 컬럼 추가와 전체 재수집은 사용자 승인(12-10) |
 | D12 | 카카오톡 알림 (012-10) | 평일 cron(16:00 KST) 후 **매일** 국내·미국 요약 2건 전송(카카오 텍스트 200자 제한). 신호가 있는 날만 보내는 방식은 이의 시 변경. 국내는 당일 확정 종가, 미국은 전날(미국 날짜) 종가 기준 |
