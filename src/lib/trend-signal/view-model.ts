@@ -1,4 +1,5 @@
 import { analyzeTrend } from "@/lib/trend-signal/backtest"
+import { candleTypesByDate } from "@/lib/trend-signal/candles"
 import { MARKET_LABELS } from "@/lib/trend-signal/labels"
 import type {
   DailyPrice,
@@ -77,6 +78,8 @@ export function buildTickerView(
   }
 
   const trendByDate = trendSignalsByDate(strategy)
+  // 평균 몸통에 직전 10거래일이 필요하므로 워밍업을 포함한 전체 시세로 계산한 뒤 날짜로 붙인다
+  const candleByDate = candleTypesByDate(prices)
   const chartPoints: TrendChartPoint[] = points.map((point, index) => {
     const trendSignal = trendByDate.get(point.date)
     return {
@@ -88,6 +91,7 @@ export function buildTickerView(
       position: strategy.days[index].position,
       ...(point.provisional ? { provisional: true } : {}),
       signals: [...individualSignals(point), ...(trendSignal ? [trendSignal] : [])],
+      candle: candleByDate.get(point.date) ?? "excluded",
     }
   })
 
@@ -99,6 +103,7 @@ export function buildTickerView(
       tickerName: ticker.name,
       currency,
       signals: point.signals,
+      candle: point.candle,
       close: point.close,
       ma5: point.ma5,
       ma20: point.ma20,
@@ -114,6 +119,7 @@ export function buildTickerView(
     .find((event) => event.signals.length > 0)
 
   const last = points[points.length - 1]
+  const lastChartPoint = chartPoints[chartPoints.length - 1]
   const previous = points.length > 1 ? points[points.length - 2] : null
 
   return {
@@ -125,6 +131,7 @@ export function buildTickerView(
       ma5: last.ma5,
       ma20: last.ma20,
       ...(last.provisional ? { provisional: true } : {}),
+      candle: lastChartPoint.candle,
       latestSignal: latestIndividual ?? null,
       trendState: deriveTrendState(strategy),
       backtest,

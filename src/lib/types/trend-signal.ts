@@ -45,10 +45,15 @@ export interface TrendSignalConfig extends TrendSignalParams {
   warmupCalendarDays: number
 }
 
-/** 일별 종가 1건. date는 거래소 현지 기준 YYYY-MM-DD */
+/** 일별 시세 1건. date는 거래소 현지 기준 YYYY-MM-DD */
 export interface DailyPrice {
   date: string
   close: number
+  /** 시가·고가·저가·거래량 (캔들 유형 계산용). Yahoo가 주지 않았거나 012-12 이전 데이터면 없음 */
+  open?: number | null
+  high?: number | null
+  low?: number | null
+  volume?: number | null
   /** 장중 가격을 오늘 값으로 붙인 잠정 행이면 true (저장하지 않는 값) */
   provisional?: boolean
 }
@@ -171,6 +176,12 @@ export interface TrendAnalysis {
 // 화면 DTO (서버에서 계산 → 클라이언트 컴포넌트로 전달, 직렬화 가능한 평문 객체만)
 // ---------------------------------------------------------------------------
 
+/**
+ * 캔들 유형 (차트·캔들 지침 2-1). 판정 순서: 도지 → 장대양봉/장대음봉 → 양봉/음봉.
+ * OHLC가 없거나 맞지 않거나 고가=저가인 날은 excluded(판정제외)
+ */
+export type CandleType = "doji" | "longBull" | "longBear" | "bull" | "bear" | "excluded"
+
 /** 화면에 표시하는 신호 종류 (cross5up은 5일선 매수 계산용이라 제외) */
 export type SignalKind = "buy5" | "break5" | "up20" | "break20" | "trendBuy" | "trendSell"
 
@@ -184,6 +195,7 @@ export interface TrendChartPoint {
   position: Position
   provisional?: boolean
   signals: SignalKind[]
+  candle: CandleType
 }
 
 /** 신호 발생 내역 1건 (같은 날·같은 종목의 신호는 한 행으로 묶음) */
@@ -193,6 +205,8 @@ export interface SignalEvent {
   tickerName: string
   currency: MarketConfig["currency"]
   signals: SignalKind[]
+  /** 신호일의 캔들 유형 */
+  candle: CandleType
   close: number
   ma5: number | null
   ma20: number | null
@@ -215,6 +229,8 @@ export interface TickerSummary {
   ma5: number | null
   ma20: number | null
   provisional?: boolean
+  /** 마지막 거래일의 캔들 유형 */
+  candle: CandleType
   /** 가장 최근 개별 신호(5일선·20일선) */
   latestSignal: { date: string; signals: SignalKind[] } | null
   trendState: TrendState

@@ -17,6 +17,7 @@ import {
   DashboardChartContainer,
   type ChartConfig,
 } from "@/components/charts/chart-container"
+import { CandleLabel } from "@/components/trend-signal/candle-label"
 import { SignalLabelList } from "@/components/trend-signal/signal-label-list"
 import { formatPrice } from "@/lib/format/round"
 import { indexToPlotX, mergeTrueRanges, monthStartIndices } from "@/lib/trend-signal/chart-utils"
@@ -118,6 +119,10 @@ function ChartTooltipBody({ datum, currency }: { datum: ChartDatum; currency: Ti
           <span className="font-mono tabular-nums">{value}</span>
         </div>
       ))}
+      <div className="flex justify-between gap-4">
+        <span className="text-muted-foreground">캔들</span>
+        <CandleLabel candle={datum.candle} />
+      </div>
       {datum.signals.length > 0 && (
         <div className="border-t border-border/50 pt-1">
           <SignalLabelList signals={datum.signals} className="whitespace-normal" />

@@ -10,6 +10,8 @@ import type { TrendSignalConfig } from "@/lib/types/trend-signal"
 const KR = trendSignalConfig.markets.KR
 const US = trendSignalConfig.markets.US
 const unix = (iso: string) => Math.floor(new Date(iso).getTime() / 1000)
+// 시가·고가·저가·거래량이 응답에 없을 때의 값
+const NO_OHLCV = { open: null, high: null, low: null, volume: null }
 
 function chart(
   timezone: string,
@@ -30,8 +32,8 @@ describe("parseYahooDailyCloses", () => {
       ["2026-12-07T00:00:00Z", 26639.6],
     ])
     expect(parseYahooDailyCloses(result, { market: KR, fromDate: "2026-12-01", toDate: "2026-12-31" })).toEqual([
-      { date: "2026-12-03", close: 28700 },
-      { date: "2026-12-07", close: 26640 },
+      { date: "2026-12-03", close: 28700, ...NO_OHLCV },
+      { date: "2026-12-07", close: 26640, ...NO_OHLCV },
     ])
   })
 
@@ -42,8 +44,8 @@ describe("parseYahooDailyCloses", () => {
       ["2026-12-07T14:30:00Z", 131.86001],
     ])
     expect(parseYahooDailyCloses(result, { market: US, fromDate: "2026-01-01", toDate: "2026-12-31" })).toEqual([
-      { date: "2026-07-01", close: 70.08 },
-      { date: "2026-12-07", close: 131.86 },
+      { date: "2026-07-01", close: 70.08, ...NO_OHLCV },
+      { date: "2026-12-07", close: 131.86, ...NO_OHLCV },
     ])
   })
 
@@ -55,7 +57,29 @@ describe("parseYahooDailyCloses", () => {
       ["2026-12-03T00:00:00Z", 4],
     ])
     expect(parseYahooDailyCloses(result, { market: KR, fromDate: "2026-12-02", toDate: "2026-12-02" })).toEqual([
-      { date: "2026-12-02", close: 3 },
+      { date: "2026-12-02", close: 3, ...NO_OHLCV },
+    ])
+  })
+
+  it("시가·고가·저가는 시장 소수 자리로 반올림, 거래량은 정수. 0 이하·null은 null", () => {
+    const result: YahooChartResult = {
+      meta: { symbol: "TEST", exchangeTimezoneName: "Asia/Seoul" },
+      timestamp: [unix("2026-12-03T00:00:00Z"), unix("2026-12-04T00:00:00Z")],
+      indicators: {
+        quote: [
+          {
+            open: [28500.4, 0],
+            high: [28900.6, null],
+            low: [28400, 28000],
+            close: [28700, 28100],
+            volume: [1234567, null],
+          },
+        ],
+      },
+    }
+    expect(parseYahooDailyCloses(result, { market: KR, fromDate: "2026-12-01", toDate: "2026-12-31" })).toEqual([
+      { date: "2026-12-03", close: 28700, open: 28500, high: 28901, low: 28400, volume: 1234567 },
+      { date: "2026-12-04", close: 28100, open: null, high: null, low: 28000, volume: null },
     ])
   })
 
@@ -177,7 +201,7 @@ describe("collectTrendPrices", () => {
       { ticker: "QLD", market: "US", requestedFrom: "2025-10-23", requestedTo: "2026-12-07", fetched: 1, upserted: 1, firstDate: "2025-10-23", lastDate: "2025-10-23" },
     ])
     expect(deps.upsertPrices).toHaveBeenCalledWith([
-      { ticker: "005930", market: "KR", trade_date: "2026-12-05", close: 100, source: "yahoo", collected_at: now.toISOString() },
+      { ticker: "005930", market: "KR", trade_date: "2026-12-05", close: 100, ...NO_OHLCV, source: "yahoo", collected_at: now.toISOString() },
     ])
   })
 

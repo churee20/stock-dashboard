@@ -179,10 +179,19 @@ export function mapSheetRowToStockHoldingSnapshotInsert(
 
 // Task 012: stock_daily_prices Row → 계산용 DailyPrice
 // numeric 컬럼은 드라이버 설정에 따라 문자열로 올 수 있어 Number()로 변환한다.
+// numeric 컬럼은 문자열로 올 수 있고, OHLCV는 012-12 이전 행이면 null이다
+function toNullableNumber(value: number | string | null | undefined): number | null {
+  return value == null ? null : Number(value)
+}
+
 export function mapStockDailyPriceRowToDailyPrice(row: StockDailyPriceRow): DailyPrice {
   return {
     date: row.trade_date,
     close: Number(row.close),
+    open: toNullableNumber(row.open),
+    high: toNullableNumber(row.high),
+    low: toNullableNumber(row.low),
+    volume: toNullableNumber(row.volume),
   }
 }
 
@@ -197,6 +206,10 @@ export function mapDailyPriceToStockDailyPriceInsert(
     market,
     trade_date: price.date,
     close: price.close,
+    open: price.open ?? null,
+    high: price.high ?? null,
+    low: price.low ?? null,
+    volume: price.volume ?? null,
     source: "yahoo",
     collected_at: collectedAt,
   }

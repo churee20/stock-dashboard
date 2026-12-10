@@ -24,8 +24,28 @@ describe("appendIntradayPrice", () => {
     const quote = { price: 26075.4, marketTime: unix("2026-12-08T01:30:00Z") } // 10:30 KST
     expect(appendIntradayPrice(base, quote, KR, "2026-12-08")).toEqual([
       ...base,
-      { date: "2026-12-08", close: 26075, provisional: true },
+      { date: "2026-12-08", close: 26075, open: null, high: null, low: null, volume: null, provisional: true },
     ])
+  })
+
+  it("당일 봉 시가·고가·저가·거래량이 있으면 잠정 행에 함께 붙인다 (캔들 유형용)", () => {
+    const quote = {
+      price: 26475.2,
+      marketTime: unix("2026-12-08T01:30:00Z"),
+      open: 26700.4,
+      high: 26800,
+      low: 26300,
+      volume: 1000,
+    }
+    expect(appendIntradayPrice(base, quote, KR, "2026-12-08")[1]).toEqual({
+      date: "2026-12-08",
+      close: 26475,
+      open: 26700,
+      high: 26800,
+      low: 26300,
+      volume: 1000,
+      provisional: true,
+    })
   })
 
   it("현재가가 지난 날짜(휴장일)거나 이미 오늘 확정 행이 있으면 붙이지 않는다", () => {
@@ -39,7 +59,15 @@ describe("appendIntradayPrice", () => {
   it("US는 미국 동부 날짜와 소수 4자리", () => {
     const quote = { price: 70.123456, marketTime: unix("2026-12-08T15:00:00Z") } // 10:00 ET
     const result = appendIntradayPrice(base, quote, US, "2026-12-08")
-    expect(result[1]).toEqual({ date: "2026-12-08", close: 70.1235, provisional: true })
+    expect(result[1]).toEqual({
+      date: "2026-12-08",
+      close: 70.1235,
+      open: null,
+      high: null,
+      low: null,
+      volume: null,
+      provisional: true,
+    })
   })
 })
 

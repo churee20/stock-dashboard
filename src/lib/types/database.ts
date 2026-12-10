@@ -68,6 +68,10 @@ export interface StockDailyPriceRow {
   market: "KR" | "US"
   trade_date: string
   close: number
+  open: number | null
+  high: number | null
+  low: number | null
+  volume: number | null
   source: string
   collected_at: string
 }

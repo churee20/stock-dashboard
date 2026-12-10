@@ -1,4 +1,5 @@
 import { TableRowProfitCell } from "@/components/tables/table-row-profit-cell"
+import { CandleLabel } from "@/components/trend-signal/candle-label"
 import { SignalLabelList } from "@/components/trend-signal/signal-label-list"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -97,6 +98,10 @@ export function TrendSummaryCard({ ticker }: TrendSummaryCardProps) {
             </div>
 
             <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">캔들</span>
+                <CandleLabel candle={summary.candle} />
+              </div>
               <MaRow label="MA5" value={summary.ma5} close={summary.close} currency={ticker.currency} />
               <MaRow label="MA20" value={summary.ma20} close={summary.close} currency={ticker.currency} />
             </div>

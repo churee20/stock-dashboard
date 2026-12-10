@@ -12,6 +12,15 @@ export interface IntradayQuote {
   price: number
   /** 현재가 시각 (unix seconds) */
   marketTime: number
+  /** 당일 봉 시가·고가·저가·거래량 (있으면 잠정 행의 캔들 유형 계산에 쓴다) */
+  open?: number | null
+  high?: number | null
+  low?: number | null
+  volume?: number | null
+}
+
+function toPrice(value: number | null | undefined, digits: number): number | null {
+  return value != null && value > 0 ? roundPrice(value, digits) : null
 }
 
 /**
@@ -31,5 +40,16 @@ export function appendIntradayPrice(
   if (quoteDate !== localDate || !(quote.price > 0)) return [...prices]
   if (lastDate !== undefined && lastDate >= localDate) return [...prices]
 
-  return [...prices, { date: localDate, close: roundPrice(quote.price, market.priceDigits), provisional: true }]
+  return [
+    ...prices,
+    {
+      date: localDate,
+      close: roundPrice(quote.price, market.priceDigits),
+      open: toPrice(quote.open, market.priceDigits),
+      high: toPrice(quote.high, market.priceDigits),
+      low: toPrice(quote.low, market.priceDigits),
+      volume: quote.volume ?? null,
+      provisional: true,
+    },
+  ]
 }

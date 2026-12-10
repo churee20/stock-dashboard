@@ -24,7 +24,11 @@ const yahooChartResultSchema = z.object({
   indicators: z.object({
     quote: z.array(
       z.object({
+        open: z.array(z.number().nullable()).optional(),
+        high: z.array(z.number().nullable()).optional(),
+        low: z.array(z.number().nullable()).optional(),
         close: z.array(z.number().nullable()).optional(),
+        volume: z.array(z.number().nullable()).optional(),
       })
     ),
   }),
@@ -48,6 +52,11 @@ export interface YahooQuote {
   /** 현재가 시각 (unix seconds) */
   marketTime: number
   exchangeTimezoneName: string
+  /** 당일 봉의 시가·고가·저가·거래량 (장중 캔들 유형용). 응답에 없으면 null */
+  open: number | null
+  high: number | null
+  low: number | null
+  volume: number | null
 }
 
 async function fetchYahooChart(
@@ -116,10 +125,19 @@ export async function fetchYahooQuote(symbol: string): Promise<YahooQuote> {
   if (regularMarketPrice == null || regularMarketTime == null) {
     throw new Error(`Yahoo 현재가가 없습니다(${symbol})`)
   }
+  // range=1d 응답의 마지막 봉이 당일 봉이다 (날짜 확인은 appendIntradayPrice가 marketTime으로 한다)
+  const quote = result.indicators.quote[0]
+  const lastIndex = (result.timestamp?.length ?? 0) - 1
+  const pick = (values: (number | null)[] | undefined) =>
+    lastIndex >= 0 ? (values?.[lastIndex] ?? null) : null
   return {
     symbol,
     price: regularMarketPrice,
     marketTime: regularMarketTime,
     exchangeTimezoneName,
+    open: pick(quote?.open),
+    high: pick(quote?.high),
+    low: pick(quote?.low),
+    volume: pick(quote?.volume),
   }
 }

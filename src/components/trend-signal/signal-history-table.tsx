@@ -1,3 +1,4 @@
+import { CandleLabel } from "@/components/trend-signal/candle-label"
 import { SignalLabelList } from "@/components/trend-signal/signal-label-list"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -58,6 +59,7 @@ export function SignalHistoryTable({ events }: SignalHistoryTableProps) {
             <TableHead>종목</TableHead>
             <TableHead>신호</TableHead>
             <TableHead>판단</TableHead>
+            <TableHead>캔들</TableHead>
             <TableHead className="text-right">종가</TableHead>
             <TableHead className="text-right">MA5</TableHead>
             <TableHead className="text-right">MA20</TableHead>
@@ -79,6 +81,9 @@ export function SignalHistoryTable({ events }: SignalHistoryTableProps) {
                 <SignalLabelList signals={event.signals} />
               </TableCell>
               <ActionCell signals={event.signals} />
+              <TableCell>
+                <CandleLabel candle={event.candle} />
+              </TableCell>
               <PriceCell value={event.close} currency={event.currency} />
               <PriceCell value={event.ma5} currency={event.currency} />
               <PriceCell value={event.ma20} currency={event.currency} />
