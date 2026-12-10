@@ -1,7 +1,7 @@
 import { CANDLE_PARAMS, averageBody, classifyCandles, toValidOhlc } from "@/lib/trend-signal/candles"
 import { simpleMovingAverage } from "@/lib/trend-signal/indicators"
 import { computeLevels, type PriceLevels, type PriceZone } from "@/lib/trend-signal/levels"
-import type { CandleType, DailyPrice, TradeSide } from "@/lib/types/trend-signal"
+import type { CandlePatternName, CandleType, DailyPrice, TradeSide } from "@/lib/types/trend-signal"
 
 // 차트 분석 (차트·캔들 지침 2-2, 2-3, 2-4, 3장).
 // 지침 7장 참조 구현 analyze()를 그대로 옮겼다. 판단이 애매한 부분(등급 기준일, 묶기, 손절 등)은 참조 구현을 따른다.
@@ -35,13 +35,6 @@ export const CHART_PARAMS = {
 /** 이평 배열 */
 export type MaArrangement = "bullish" | "bearish" | "mixed" | "unknown"
 
-export type CandlePatternName =
-  | "morningStar"
-  | "eveningStar"
-  | "bullishEngulfing"
-  | "bearishEngulfing"
-  | "hammer"
-  | "shootingStar"
 
 /** 확인 / 무효 / 미확인 / 확인 대기(마지막 거래일 패턴) */
 export type PatternStatus = "confirmed" | "invalid" | "unconfirmed" | "pending"

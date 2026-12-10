@@ -101,10 +101,36 @@ export interface IndicatorPoint {
 export type TradeSide = "buy" | "sell"
 export type Position = 0 | 1
 
+/** 매매 규칙 종류: 추세 규칙(요구사항 6절) / E안+캔들 규칙(차트·캔들 지침 4장) */
+export type StrategyRuleKind = "trend" | "ePlanCandle"
+
+/** 캔들 패턴 이름 (차트·캔들 지침 3-1) */
+export type CandlePatternName =
+  | "morningStar"
+  | "eveningStar"
+  | "bullishEngulfing"
+  | "bearishEngulfing"
+  | "hammer"
+  | "shootingStar"
+
+/**
+ * 전략 신호 사유 (E안+캔들 규칙)
+ * - ma: 이평 매수 (C > MA5 그리고 C > MA20)
+ * - candle: 확인된 캔들 패턴 ('중' 이상)
+ * - ma20Break: 20일선 이탈
+ */
+export type SignalReason =
+  | { kind: "ma" }
+  | { kind: "ma20Break" }
+  | { kind: "candle"; pattern: CandlePatternName }
+
 /** 매수·매도 조건 함수. 비교 규칙(5일선/20일선/골든크로스)도 같은 인터페이스로 엔진에 넣는다 */
 export interface StrategyRule {
   shouldBuy: (point: IndicatorPoint) => boolean
   shouldSell: (point: IndicatorPoint) => boolean
+  /** 신호 사유 (규칙이 사유를 구분할 때만) */
+  buyReason?: (point: IndicatorPoint) => SignalReason
+  sellReason?: (point: IndicatorPoint) => SignalReason
 }
 
 /** 전략 신호 (종가로 판단한 날짜 기준, 체결은 다음 거래일) */
@@ -113,6 +139,8 @@ export interface StrategySignal {
   side: TradeSide
   /** 마지막 거래일에 난 신호라 "다음 거래일 매매 예정"인 경우 true */
   pendingNextDay: boolean
+  /** 신호 사유 (E안+캔들 규칙) */
+  reason?: SignalReason
 }
 
 export interface StrategyDay {

@@ -1,6 +1,8 @@
+import type { ChartAnalysis, PatternEvent } from "@/lib/trend-signal/chart-analysis"
 import type {
   IndicatorPoint,
   Position,
+  SignalReason,
   StrategyDay,
   StrategyResult,
   StrategyRule,
@@ -25,6 +27,77 @@ export function trendRule(params: Pick<TrendSignalParams, "sellBuffer">): Strate
       point.ma5 > point.ma20,
     shouldSell: (point) =>
       point.ma20 !== null && point.close < point.ma20 * (1 - params.sellBuffer),
+  }
+}
+
+/** E안+캔들 규칙 파라미터 (차트·캔들 지침 4장) */
+export interface EPlanCandleOptions {
+  /** 캔들 규칙 켬/끔. 끄면 순수 E안(C > MA5 & C > MA20 매수, C < MA20 매도) */
+  candleRule: boolean
+  /** 캔들 신호로 인정하는 최소 등급 점수 (기본 2 = '중') */
+  candleMinScore: number
+  /** 캔들 매도 확인 뒤 이평 매수를 막는 거래일 수 (확인일 포함, 기본 5) */
+  candleBlockDays: number
+}
+
+export const DEFAULT_E_PLAN_CANDLE_OPTIONS: EPlanCandleOptions = {
+  candleRule: true,
+  candleMinScore: 2,
+  candleBlockDays: 5,
+}
+
+/** 이평 매수 조건: C > MA5 그리고 C > MA20 */
+function aboveShortAndLong(point: IndicatorPoint): boolean {
+  return point.ma5 !== null && point.ma20 !== null && point.close > point.ma5 && point.close > point.ma20
+}
+
+/**
+ * E안+캔들 규칙 (지침 4장). 참조 구현의 상태 머신과 같은 판정을 엔진 인터페이스로 옮겼다.
+ * - 매수 ① 이평: C > MA5 그리고 C > MA20, 단 최근 candleBlockDays 거래일(오늘 포함)에 확인된 '중' 이상 캔들 매도가 없을 것
+ * - 매수 ② 캔들: trendUp 그리고 C > MA20 그리고 오늘 확인된 '중' 이상 캔들 매수
+ * - 매도 ① 20일선 이탈: C < MA20 / ② 캔들: 오늘 확인된 '중' 이상 캔들 매도
+ * 같은 날 매수·매도 조건이 함께 참인 경우는 없다(캔들 매도가 확인된 날은 이평 매수가 막히고, 확인 패턴은 하루 1개).
+ *
+ * dates는 analysis를 계산한 시세의 날짜 목록(같은 순서)이다. 지표 점의 날짜로 인덱스를 찾는다.
+ */
+export function ePlanCandleRule(
+  analysis: ChartAnalysis,
+  dates: readonly string[],
+  options: EPlanCandleOptions = DEFAULT_E_PLAN_CANDLE_OPTIONS
+): StrategyRule & { isBuyBlocked: (point: IndicatorPoint) => boolean } {
+  const indexByDate = new Map(dates.map((date, index) => [date, index]))
+  const indexOf = (point: IndicatorPoint) => indexByDate.get(point.date) ?? -1
+
+  const confirmedOn = (index: number, side: "buy" | "sell"): PatternEvent | null => {
+    if (!options.candleRule || index < 0) return null
+    const event = analysis.confirmedByIndex[index]
+    return event && event.side === side && (event.score ?? 0) >= options.candleMinScore ? event : null
+  }
+  const blocked = (index: number) => {
+    for (let j = Math.max(0, index - options.candleBlockDays + 1); j <= index; j++) {
+      if (confirmedOn(j, "sell")) return true
+    }
+    return false
+  }
+
+  const maBuy = (point: IndicatorPoint) => aboveShortAndLong(point) && !blocked(indexOf(point))
+  const candleBuy = (point: IndicatorPoint) =>
+    point.trendUp && point.ma20 !== null && point.close > point.ma20 && confirmedOn(indexOf(point), "buy")
+  const ma20Break = (point: IndicatorPoint) => point.ma20 !== null && point.close < point.ma20
+
+  return {
+    shouldBuy: (point) => maBuy(point) || !!candleBuy(point),
+    shouldSell: (point) => ma20Break(point) || !!confirmedOn(indexOf(point), "sell"),
+    buyReason: (point): SignalReason => {
+      const event = candleBuy(point)
+      return maBuy(point) || !event ? { kind: "ma" } : { kind: "candle", pattern: event.name }
+    },
+    sellReason: (point): SignalReason => {
+      const event = confirmedOn(indexOf(point), "sell")
+      return ma20Break(point) || !event ? { kind: "ma20Break" } : { kind: "candle", pattern: event.name }
+    },
+    /** 이평 매수 조건은 맞지만 캔들 매도 확인 때문에 매수를 보류한 날 */
+    isBuyBlocked: (point) => aboveShortAndLong(point) && blocked(indexOf(point)),
   }
 }
 
@@ -90,10 +163,12 @@ export function runSignalStrategy(
     const isLastDay = index === points.length - 1
     if (position === 0 && buyCondition) {
       reserved = "buy"
-      signals.push({ date: point.date, side: "buy", pendingNextDay: isLastDay })
+      const reason = rule.buyReason?.(point)
+      signals.push({ date: point.date, side: "buy", pendingNextDay: isLastDay, ...(reason ? { reason } : {}) })
     } else if (position === 1 && sellCondition) {
       reserved = "sell"
-      signals.push({ date: point.date, side: "sell", pendingNextDay: isLastDay })
+      const reason = rule.sellReason?.(point)
+      signals.push({ date: point.date, side: "sell", pendingNextDay: isLastDay, ...(reason ? { reason } : {}) })
     }
 
     // 4. 평가금액
