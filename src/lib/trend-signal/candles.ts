@@ -14,7 +14,7 @@ export const CANDLE_PARAMS = {
   longRangeRatio: 0.6,
 } as const
 
-interface Ohlc {
+export interface Ohlc {
   open: number
   high: number
   low: number
@@ -22,7 +22,7 @@ interface Ohlc {
 }
 
 /** OHLC가 모두 있고 L ≤ min(O,C) ≤ max(O,C) ≤ H 인지 */
-function toValidOhlc(price: DailyPrice): Ohlc | null {
+export function toValidOhlc(price: DailyPrice): Ohlc | null {
   const { open, high, low, close } = price
   if (open == null || high == null || low == null) return null
   if (low > Math.min(open, close) || Math.max(open, close) > high) return null
@@ -57,7 +57,7 @@ export function classifyCandles(
   })
 }
 
-function averageBody(bodies: readonly (number | null)[], index: number, period: number): number | null {
+export function averageBody(bodies: readonly (number | null)[], index: number, period: number): number | null {
   if (index < period) return null
   const window = bodies.slice(index - period, index)
   if (window.some((body) => body === null)) return null
