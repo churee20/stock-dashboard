@@ -15,12 +15,14 @@ function viewData(until?: string): TrendSignalViewData {
     buildTickerView(
       ticker,
       fixtures[ticker.code].filter((price) => !until || price.date <= until),
-      trendSignalConfig
+      trendSignalConfig,
+      "trend"
     )
   )
   return {
     startDate: trendSignalConfig.startDate,
     params: trendSignalConfig,
+    rule: "trend",
     includeIntraday: false,
     markets: groupByMarket(tickers),
   }

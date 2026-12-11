@@ -1,4 +1,4 @@
-import type { DailyPrice } from "@/lib/types/trend-signal"
+import type { DailyPrice, PriceZone } from "@/lib/types/trend-signal"
 
 // 지지·저항 가격대 (차트·캔들 지침 2-4). 지침 7장 참조 구현의 levels()와 같은 결과를 낸다.
 
@@ -14,11 +14,7 @@ export const LEVEL_PARAMS = {
   maxZones: 3,
 } as const
 
-/** 가격대 1개. strength는 묶인 스윙 수 */
-export interface PriceZone {
-  price: number
-  strength: number
-}
+export type { PriceZone } from "@/lib/types/trend-signal"
 
 export interface PriceLevels {
   /** 종가 아래, 가까운 순 (S1이 첫 번째) */

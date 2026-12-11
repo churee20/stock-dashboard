@@ -1,7 +1,10 @@
+import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import type { TrendSignalParams } from "@/lib/types/trend-signal"
+import type { StrategyRuleKind, TrendSignalParams } from "@/lib/types/trend-signal"
 
 interface TrendRuleDescriptionProps {
+  /** 화면에 적용 중인 매매 규칙 */
+  rule: StrategyRuleKind
   startDate: string
   params: TrendSignalParams
   includeIntraday: boolean
@@ -9,8 +12,17 @@ interface TrendRuleDescriptionProps {
 
 const toPercent = (ratio: number) => `${(ratio * 100).toFixed(1).replace(/\.0$/, "")}%`
 
+function RuleHeading({ title, active }: { title: string; active: boolean }) {
+  return (
+    <h3 className="flex items-center gap-2 font-medium">
+      {title}
+      {active && <Badge>적용 중</Badge>}
+    </h3>
+  )
+}
+
 // 설명 영역 (요구사항 8-4): 규칙 정의, 파라미터, 장중 가격 포함 여부, 투자 권유 아님
-export function TrendRuleDescription({ startDate, params, includeIntraday }: TrendRuleDescriptionProps) {
+export function TrendRuleDescription({ rule, startDate, params, includeIntraday }: TrendRuleDescriptionProps) {
   const { shortMa, longMa, slopeLookback, sellBuffer, feeRate } = params
 
   return (
@@ -41,7 +53,37 @@ export function TrendRuleDescription({ startDate, params, includeIntraday }: Tre
         </section>
 
         <section className="flex flex-col gap-1">
-          <h3 className="font-medium">추세 규칙</h3>
+          <h3 className="font-medium">차트 분석 (매매 규칙과 관계없이 표시)</h3>
+          <ul className="list-disc pl-5 text-muted-foreground">
+            <li>캔들: 도지 → 장대양봉/장대음봉(몸통이 직전 10거래일 평균의 1.5배 이상이고 고저폭의 60% 이상) → 양봉/음봉 순으로 판정</li>
+            <li>이평 배열: 정배열 MA5 &gt; MA20 &gt; MA60 그리고 MA20 상승 / 역배열은 반대 / 그 외 혼조</li>
+            <li>거래량: 오늘 거래량 ÷ 어제까지 20거래일 평균. 1.2배 이상이면 거래량 확인</li>
+            <li>
+              지지·저항: 최근 120거래일의 스윙 고점·저점(앞뒤 5거래일 중 최고·최저)을 1.5% 안에서 묶은 가격대.
+              종가 아래 가장 가까운 것이 S1, 위가 R1. 손절 기준 S1 × 0.98, 손익비 (R1 − 종가) ÷ (종가 − 손절)
+            </li>
+            <li>
+              캔들 패턴: 샛별·석별·상승장악·하락장악·망치·유성. 다음 거래일 종가로 확인/무효를 정하고, 위치·거래량·추세 맥락
+              점수로 강·중·약 등급을 매김 (차트의 ◆, 채움 = 확인)
+            </li>
+          </ul>
+        </section>
+
+        <section className="flex flex-col gap-1">
+          <RuleHeading title="E안+캔들 규칙" active={rule === "ePlanCandle"} />
+          <ul className="list-disc pl-5 text-muted-foreground">
+            <li>
+              매수: ① 이평 — 종가 &gt; MA{shortMa} 그리고 종가 &gt; MA{longMa} (최근 5거래일 안에 확인된 &apos;중&apos;
+              이상 캔들 매도가 있으면 보류) ② 캔들 — 상승 추세이고 종가 &gt; MA{longMa}이며 오늘 &apos;중&apos; 이상
+              캔들 매수 확인
+            </li>
+            <li>매도: ① 20일선 이탈 — 종가 &lt; MA{longMa} ② 캔들 — 오늘 &apos;중&apos; 이상 캔들 매도 확인</li>
+            <li>신호 매매 시점·백테스트 가정은 추세 규칙과 같음</li>
+          </ul>
+        </section>
+
+        <section className="flex flex-col gap-1">
+          <RuleHeading title="추세 규칙" active={rule === "trend"} />
           <ul className="list-disc pl-5 text-muted-foreground">
             <li>
               매수: 상승 추세이고 종가 &gt; MA{shortMa} &gt; MA{longMa}

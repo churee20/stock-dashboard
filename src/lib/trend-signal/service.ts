@@ -10,6 +10,7 @@ import type {
   DailyPrice,
   MarketCode,
   MarketIntradayStatus,
+  StrategyRuleKind,
   TickerView,
   TrendSignalConfig,
   TrendSignalViewData,
@@ -25,6 +26,8 @@ export interface TrendSignalServiceDeps {
 export interface GetTrendSignalViewDataOptions {
   /** 장중 가격 포함 (?intraday=1) */
   includeIntraday?: boolean
+  /** 매매 규칙 (기본 config.defaultRule = E안+캔들) */
+  rule?: StrategyRuleKind
   /** 현재 시각 (테스트에서 주입) */
   now?: Date
   config?: TrendSignalConfig
@@ -67,6 +70,7 @@ export async function getTrendSignalViewData(
     config = trendSignalConfig,
     deps = defaultDeps,
   } = options
+  const rule = options.rule ?? config.defaultRule
 
   // 최초 수집과 같은 기준으로 워밍업 구간까지 조회한다
   const fetchFrom = dayjs(config.startDate)
@@ -120,7 +124,7 @@ export async function getTrendSignalViewData(
         const status = intradayByMarket[ticker.market]
         if (status) status.applied = true
       }
-      return buildTickerView(ticker, prices, config)
+      return buildTickerView(ticker, prices, config, rule)
     } catch (error) {
       console.error(`[trend-signal] ${ticker.code} 계산 실패:`, error)
       return errorView(ticker, config)
@@ -136,6 +140,7 @@ export async function getTrendSignalViewData(
       sellBuffer: config.sellBuffer,
       feeRate: config.feeRate,
     },
+    rule,
     includeIntraday,
     markets: groupByMarket(tickers, intradayByMarket),
   }

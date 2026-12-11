@@ -20,7 +20,8 @@ export interface TrendSignalNotifyResult {
 
 const defaultDeps: TrendSignalNotifyDeps = {
   // 알림은 확정 종가 기준 (장중 옵션 없음)
-  getViewData: (now) => getTrendSignalViewData({ now }),
+  // 카카오톡 새 형식(E안+캔들, 012-13d) 전까지는 기존 추세 규칙 기준으로 보낸다
+  getViewData: (now) => getTrendSignalViewData({ now, rule: "trend" }),
   sendKakao: sendKakaoMemo,
 }
 

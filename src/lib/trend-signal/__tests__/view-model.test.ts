@@ -12,7 +12,8 @@ const tickerOf = (code: string): TrendTickerConfig => {
   if (!ticker) throw new Error(code)
   return ticker
 }
-const view = (code: string) => buildTickerView(tickerOf(code), fixtures[code], trendSignalConfig)
+// 기존 기준값(요구사항 12장)은 추세 규칙으로 확인한다
+const view = (code: string) => buildTickerView(tickerOf(code), fixtures[code], trendSignalConfig, "trend")
 
 describe("buildTickerView", () => {
   it("요약 카드 값이 기준값과 같다 (삼성전자 12/8)", () => {

@@ -43,6 +43,8 @@ export interface TrendSignalConfig extends TrendSignalParams {
   startDate: string
   /** 시작일보다 앞서 받는 달력 일수 (워밍업: MA60·지지저항 계산용 약 130거래일) */
   warmupCalendarDays: number
+  /** 화면 기본 매매 규칙 (012-13 사용자 결정: E안+캔들) */
+  defaultRule: StrategyRuleKind
 }
 
 /** 일별 시세 1건. date는 거래소 현지 기준 YYYY-MM-DD */
@@ -112,6 +114,21 @@ export type CandlePatternName =
   | "bearishEngulfing"
   | "hammer"
   | "shootingStar"
+
+/** 이평 배열: 정배열 / 역배열 / 혼조 / 확인불가(MA60 계산 불가) */
+export type MaArrangement = "bullish" | "bearish" | "mixed" | "unknown"
+
+/** 패턴 판정: 확인 / 무효 / 미확인 / 확인 대기(마지막 거래일 패턴) */
+export type PatternStatus = "confirmed" | "invalid" | "unconfirmed" | "pending"
+
+/** 패턴 등급: 강(3점) / 중(2점) / 약(0~1점) */
+export type PatternGrade = "strong" | "medium" | "weak"
+
+/** 지지·저항 가격대 1개. strength는 묶인 스윙 수 */
+export interface PriceZone {
+  price: number
+  strength: number
+}
 
 /**
  * 전략 신호 사유 (E안+캔들 규칙)
@@ -223,7 +240,46 @@ export interface TrendChartPoint {
   position: Position
   provisional?: boolean
   signals: SignalKind[]
+  /** 매매 규칙 신호(trendBuy/trendSell)의 사유 (E안+캔들 규칙일 때) */
+  reason?: SignalReason
   candle: CandleType
+  ma60: number | null
+  arrangement: MaArrangement
+  /** 거래량 비율 vr = V(t) / VMA20(t−1). 거래량이 없으면 null */
+  volumeRatio: number | null
+  /** 이날을 패턴일(마지막 캔들)로 하는 캔들 패턴 */
+  pattern?: PatternView
+}
+
+/** 캔들 패턴 1건 (화면 표시용) */
+export interface PatternView {
+  /** 패턴일 (마지막 캔들 날) */
+  date: string
+  side: TradeSide
+  name: CandlePatternName
+  status: PatternStatus
+  /** 확인일 (다음 거래일). 확인 대기면 null */
+  confirmDate: string | null
+  /** 확인된 패턴만 등급이 있다 */
+  grade?: PatternGrade
+}
+
+/** 마지막 거래일 기준 지지·저항 요약 (차트·캔들 지침 2-4) */
+export interface LevelView {
+  /** 종가 아래 가까운 순 최대 3개 */
+  supports: PriceZone[]
+  /** 종가 위 가까운 순 최대 3개 */
+  resistances: PriceZone[]
+  support1: number | null
+  resistance1: number | null
+  /** 손절 기준 */
+  stop: number | null
+  /** 손익비 (R1 − C) / (C − 손절) */
+  rewardRisk: number | null
+  /** 오늘 돌파한 어제의 저항 가격 */
+  breakouts: number[]
+  /** 오늘 이탈한 어제의 지지 가격 */
+  breakdowns: number[]
 }
 
 /** 신호 발생 내역 1건 (같은 날·같은 종목의 신호는 한 행으로 묶음) */
@@ -233,6 +289,8 @@ export interface SignalEvent {
   tickerName: string
   currency: MarketConfig["currency"]
   signals: SignalKind[]
+  /** 매매 규칙 신호의 사유 (E안+캔들 규칙일 때) */
+  reason?: SignalReason
   /** 신호일의 캔들 유형 */
   candle: CandleType
   close: number
@@ -247,6 +305,8 @@ export interface TrendState {
   kind: TrendStateKind
   /** 상태의 근거가 된 추세 신호 날짜 (보유 중이면 매수 신호일, 관망이면 매도 신호일). 신호가 없으면 null */
   signalDate: string | null
+  /** 그 신호의 사유 (E안+캔들 규칙일 때) */
+  reason?: SignalReason
 }
 
 export interface TickerSummary {
@@ -259,9 +319,18 @@ export interface TickerSummary {
   provisional?: boolean
   /** 마지막 거래일의 캔들 유형 */
   candle: CandleType
+  ma60: number | null
+  arrangement: MaArrangement
+  volumeRatio: number | null
+  levels: LevelView
+  /** 최근 10거래일 안의 패턴 (최신순) */
+  recentPatterns: PatternView[]
   /** 가장 최근 개별 신호(5일선·20일선) */
   latestSignal: { date: string; signals: SignalKind[] } | null
+  /** 선택한 매매 규칙의 상태 */
   trendState: TrendState
+  /** E안+캔들: 관망 중 이평 매수 조건은 맞지만 캔들 매도 확인 때문에 매수를 보류 */
+  buyBlocked: boolean
   backtest: BacktestResult
 }
 
@@ -304,6 +373,8 @@ export interface MarketIntradayStatus {
 export interface TrendSignalViewData {
   startDate: string
   params: TrendSignalParams
+  /** 화면에 적용한 매매 규칙 (?rule=trend면 추세 규칙, 기본 E안+캔들) */
+  rule: StrategyRuleKind
   /** 사용자가 장중 가격 포함을 켰는지 (?intraday=1) */
   includeIntraday: boolean
   markets: MarketView[]

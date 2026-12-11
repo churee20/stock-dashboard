@@ -1,15 +1,25 @@
-import { analyzeTrend } from "@/lib/trend-signal/backtest"
-import { candleTypesByDate } from "@/lib/trend-signal/candles"
+import { analyzeEPlanCandle, analyzeTrend } from "@/lib/trend-signal/backtest"
+import {
+  analyzeChart,
+  summarizeLevels,
+  type ChartAnalysis,
+  type LevelSummary,
+  type PatternEvent,
+} from "@/lib/trend-signal/chart-analysis"
 import { MARKET_LABELS } from "@/lib/trend-signal/labels"
 import type {
   DailyPrice,
   IndicatorPoint,
+  LevelView,
   MarketCode,
   MarketIntradayStatus,
   MarketView,
+  PatternView,
   SignalEvent,
   SignalKind,
+  SignalReason,
   StrategyResult,
+  StrategyRuleKind,
   TickerView,
   TrendChartPoint,
   TrendSignalConfig,
@@ -24,14 +34,59 @@ function individualSignals(point: IndicatorPoint): SignalKind[] {
   return INDIVIDUAL_SIGNALS.filter((kind) => point[kind])
 }
 
-// 날짜별 추세 신호(추세 매수/매도)
-function trendSignalsByDate(strategy: StrategyResult): Map<string, SignalKind> {
+/** 요약 카드에 보여 줄 최근 패턴 범위 (참조 구현과 같이 최근 10거래일) */
+const RECENT_PATTERN_DAYS = 10
+
+// 날짜별 매매 규칙 신호(매수/매도)와 사유
+function trendSignalsByDate(strategy: StrategyResult): Map<string, { kind: SignalKind; reason?: SignalReason }> {
   return new Map(
     strategy.signals.map((signal) => [
       signal.date,
-      signal.side === "buy" ? ("trendBuy" as const) : ("trendSell" as const),
+      {
+        kind: signal.side === "buy" ? ("trendBuy" as const) : ("trendSell" as const),
+        ...(signal.reason ? { reason: signal.reason } : {}),
+      },
     ])
   )
+}
+
+function toPatternView(event: PatternEvent): PatternView {
+  return {
+    date: event.date,
+    side: event.side,
+    name: event.name,
+    status: event.status,
+    confirmDate: event.confirmDate,
+    ...(event.grade ? { grade: event.grade } : {}),
+  }
+}
+
+function toLevelView(levels: LevelSummary): LevelView {
+  return {
+    supports: levels.supports,
+    resistances: levels.resistances,
+    support1: levels.support1,
+    resistance1: levels.resistance1,
+    stop: levels.stop,
+    rewardRisk: levels.rewardRisk,
+    breakouts: levels.breakouts.map((zone) => zone.price),
+    breakdowns: levels.breakdowns.map((zone) => zone.price),
+  }
+}
+
+/** 선택한 규칙으로 전략을 계산하고, 규칙과 무관한 차트 분석(배열·패턴·지지저항)도 함께 돌려준다 */
+function analyzeByRule(prices: readonly DailyPrice[], config: TrendSignalConfig, rule: StrategyRuleKind) {
+  if (rule === "ePlanCandle") {
+    return analyzeEPlanCandle(prices, config, config.startDate)
+  }
+  const analysis = analyzeTrend(prices, config, config.startDate)
+  const chart: ChartAnalysis = analyzeChart(prices)
+  return {
+    ...analysis,
+    chart,
+    levels: prices.length > 0 ? summarizeLevels(prices, chart) : null,
+    buyBlocked: false,
+  }
 }
 
 /**
@@ -44,22 +99,26 @@ export function deriveTrendState(strategy: StrategyResult): TrendState {
     return {
       kind: lastSignal.side === "buy" ? "pendingBuy" : "pendingSell",
       signalDate: lastSignal.date,
+      ...(lastSignal.reason ? { reason: lastSignal.reason } : {}),
     }
   }
   return {
     kind: strategy.finalPosition === 1 ? "holding" : "watching",
     signalDate: lastSignal?.date ?? null,
+    ...(lastSignal?.reason ? { reason: lastSignal.reason } : {}),
   }
 }
 
 /**
  * 한 종목의 시세(워밍업 포함)로 화면 데이터를 만든다. 순수 함수.
  * 표시 기간 데이터가 없으면 summary=null과 안내 메시지를 돌려준다.
+ * 매매 상태·신호·백테스트는 rule로 계산하고, 캔들·배열·패턴·지지저항은 규칙과 관계없이 같다.
  */
 export function buildTickerView(
   ticker: TrendTickerConfig,
   prices: readonly DailyPrice[],
-  config: TrendSignalConfig
+  config: TrendSignalConfig,
+  rule: StrategyRuleKind = config.defaultRule
 ): TickerView {
   const currency = config.markets[ticker.market].currency
   const base = {
@@ -71,17 +130,21 @@ export function buildTickerView(
     currency,
   }
 
-  const analysis = analyzeTrend(prices, config, config.startDate)
-  const { points, strategy, backtest } = analysis
-  if (points.length === 0) {
+  const analysis = analyzeByRule(prices, config, rule)
+  const { points, strategy, backtest, chart, levels } = analysis
+  if (points.length === 0 || !levels) {
     return { ...base, summary: null, message: "수집된 시세가 없습니다.", points: [], events: [] }
   }
 
   const trendByDate = trendSignalsByDate(strategy)
-  // 평균 몸통에 직전 10거래일이 필요하므로 워밍업을 포함한 전체 시세로 계산한 뒤 날짜로 붙인다
-  const candleByDate = candleTypesByDate(prices)
+  // 캔들·MA60·배열·vr·패턴은 워밍업을 포함한 전체 시세로 계산돼 있으므로 날짜로 인덱스를 찾아 붙인다
+  const indexByDate = new Map(prices.map((price, index) => [price.date, index]))
+  const patternByIndex = new Map(chart.patterns.map((event) => [event.index, event]))
+  const { series } = chart
   const chartPoints: TrendChartPoint[] = points.map((point, index) => {
     const trendSignal = trendByDate.get(point.date)
+    const i = indexByDate.get(point.date) ?? -1
+    const pattern = patternByIndex.get(i)
     return {
       date: point.date,
       close: point.close,
@@ -90,8 +153,13 @@ export function buildTickerView(
       trendUp: point.trendUp,
       position: strategy.days[index].position,
       ...(point.provisional ? { provisional: true } : {}),
-      signals: [...individualSignals(point), ...(trendSignal ? [trendSignal] : [])],
-      candle: candleByDate.get(point.date) ?? "excluded",
+      signals: [...individualSignals(point), ...(trendSignal ? [trendSignal.kind] : [])],
+      ...(trendSignal?.reason ? { reason: trendSignal.reason } : {}),
+      candle: series.candles[i] ?? "excluded",
+      ma60: series.ma60[i] ?? null,
+      arrangement: series.arrangement[i] ?? "unknown",
+      volumeRatio: series.volumeRatio[i] ?? null,
+      ...(pattern ? { pattern: toPatternView(pattern) } : {}),
     }
   })
 
@@ -103,6 +171,7 @@ export function buildTickerView(
       tickerName: ticker.name,
       currency,
       signals: point.signals,
+      ...(point.reason ? { reason: point.reason } : {}),
       candle: point.candle,
       close: point.close,
       ma5: point.ma5,
@@ -121,6 +190,11 @@ export function buildTickerView(
   const last = points[points.length - 1]
   const lastChartPoint = chartPoints[chartPoints.length - 1]
   const previous = points.length > 1 ? points[points.length - 2] : null
+  const lastIndex = prices.length - 1
+  const recentPatterns = chart.patterns
+    .filter((event) => event.index >= lastIndex - RECENT_PATTERN_DAYS)
+    .map(toPatternView)
+    .reverse()
 
   return {
     ...base,
@@ -132,8 +206,14 @@ export function buildTickerView(
       ma20: last.ma20,
       ...(last.provisional ? { provisional: true } : {}),
       candle: lastChartPoint.candle,
+      ma60: lastChartPoint.ma60,
+      arrangement: lastChartPoint.arrangement,
+      volumeRatio: lastChartPoint.volumeRatio,
+      levels: toLevelView(levels),
+      recentPatterns,
       latestSignal: latestIndividual ?? null,
       trendState: deriveTrendState(strategy),
+      buyBlocked: analysis.buyBlocked,
       backtest,
     },
     points: chartPoints,

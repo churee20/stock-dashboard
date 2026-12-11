@@ -23,6 +23,8 @@ export const trendSignalConfig: TrendSignalConfig = {
   // 워밍업 달력 일수. 지지·저항(120거래일 + 스윙 5일)과 MA60을 표시 첫날부터 계산하도록
   // 약 130거래일을 확보한다 (2026-12-10 70일 → 200일, 2025-06-16부터 시세 보충)
   warmupCalendarDays: 200,
+  // 매수/매도 분석 화면 기본 규칙 (?rule=trend로 추세 규칙 전환)
+  defaultRule: "ePlanCandle",
   shortMa: 5,
   longMa: 20,
   slopeLookback: 5,

@@ -11,12 +11,13 @@ import {
 } from "@/components/ui/table"
 import { formatPrice } from "@/lib/format/round"
 import { SIGNAL_ACTION_LABELS, signalAction, type SignalAction } from "@/lib/trend-signal/filter"
-import type { SignalEvent } from "@/lib/types/trend-signal"
+import type { SignalEvent, StrategyRuleKind } from "@/lib/types/trend-signal"
 import { cn } from "@/lib/utils"
 
 interface SignalHistoryTableProps {
   /** 최신순으로 정렬된 신호 내역 */
   events: readonly SignalEvent[]
+  rule: StrategyRuleKind
 }
 
 function PriceCell({ value, currency }: { value: number | null; currency: SignalEvent["currency"] }) {
@@ -45,7 +46,7 @@ const ACTION_CLASS: Record<SignalAction, string> = {
 }
 
 // 신호 발생 내역 표 (요구사항 8-3). 모바일에서는 가로 스크롤, 행이 많으면 세로 스크롤
-export function SignalHistoryTable({ events }: SignalHistoryTableProps) {
+export function SignalHistoryTable({ events, rule }: SignalHistoryTableProps) {
   if (events.length === 0) {
     return <p className="py-8 text-center text-sm text-muted-foreground">신호 발생 내역이 없습니다.</p>
   }
@@ -78,7 +79,7 @@ export function SignalHistoryTable({ events }: SignalHistoryTableProps) {
               </TableCell>
               <TableCell className="whitespace-nowrap">{event.tickerName}</TableCell>
               <TableCell>
-                <SignalLabelList signals={event.signals} />
+                <SignalLabelList signals={event.signals} rule={rule} reason={event.reason} />
               </TableCell>
               <ActionCell signals={event.signals} />
               <TableCell>
