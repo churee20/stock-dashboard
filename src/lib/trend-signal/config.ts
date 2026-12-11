@@ -25,6 +25,11 @@ export const trendSignalConfig: TrendSignalConfig = {
   warmupCalendarDays: 200,
   // 매수/매도 분석 화면 기본 규칙 (?rule=trend로 추세 규칙 전환)
   defaultRule: "ePlanCandle",
+  // 카카오톡: TIGER 반도체TOP10 상세 1통(지침 5장, E안+캔들) + 미국 시장 요약 1통(기존 형식, 추세 규칙)
+  notify: {
+    detailTickers: [{ code: "396500", name: "TIGER반도체TOP10" }],
+    summaryMarkets: ["US"],
+  },
   shortMa: 5,
   longMa: 20,
   slopeLookback: 5,

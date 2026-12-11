@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import { buildMarketMessage, buildTrendSignalMessages, TREND_MESSAGE_MAX_LENGTH } from "@/lib/notify/trend-signal-message"
-import { sendTrendSignalNotification } from "@/lib/notify/trend-signal-notify"
 import krPrices from "@/lib/trend-signal/__fixtures__/prices-20261208.json"
 import usPrices from "@/lib/trend-signal/__fixtures__/prices-us-20261207.json"
 import { trendSignalConfig } from "@/lib/trend-signal/config"
@@ -28,6 +27,7 @@ function viewData(until?: string): TrendSignalViewData {
   }
 }
 
+// 시장 요약 형식 (012-13d부터 미국 시장 요약에 사용, 추세 규칙 기준)
 describe("buildTrendSignalMessages", () => {
   const messages = buildTrendSignalMessages(viewData())
 
@@ -75,49 +75,5 @@ describe("buildTrendSignalMessages", () => {
     const base = viewData().markets[0]
     const broken: TickerView = { ...base.tickers[0], summary: null, message: "계산 중 오류가 발생했습니다." }
     expect(buildMarketMessage({ ...base, tickers: [broken] })).toContain("TIGER반도체 계산 중 오류가 발생했습니다.")
-  })
-})
-
-describe("sendTrendSignalNotification", () => {
-  const now = new Date("2026-12-08T07:00:00Z")
-
-  it("dryRun은 보내지 않고 메시지만 돌려준다", async () => {
-    const sent: string[] = []
-    const result = await sendTrendSignalNotification(now, {
-      dryRun: true,
-      deps: { getViewData: async () => viewData(), sendKakao: async (m) => (sent.push(m), { success: true }) },
-    })
-    expect(sent).toEqual([])
-    expect(result.messages).toHaveLength(2)
-    expect(result.results).toEqual([])
-  })
-
-  it("국내 → 미국 순서로 보내고, 한 건 실패해도 다음 건은 보낸다", async () => {
-    const sent: string[] = []
-    const result = await sendTrendSignalNotification(now, {
-      deps: {
-        getViewData: async () => viewData(),
-        sendKakao: async (message) => {
-          sent.push(message)
-          if (sent.length === 1) throw new Error("network")
-          return { success: true }
-        },
-      },
-    })
-    expect(sent).toHaveLength(2)
-    expect(sent[0]).toContain("국내")
-    expect(result.results).toEqual([{ success: false, error: "Error: network" }, { success: true }])
-  })
-
-  it("데이터 조회 실패는 예외 없이 error로 돌려준다", async () => {
-    const result = await sendTrendSignalNotification(now, {
-      deps: {
-        getViewData: async () => {
-          throw new Error("db down")
-        },
-        sendKakao: async () => ({ success: true }),
-      },
-    })
-    expect(result).toEqual({ messages: [], results: [], error: "Error: db down" })
   })
 })

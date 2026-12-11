@@ -45,6 +45,17 @@ export interface TrendSignalConfig extends TrendSignalParams {
   warmupCalendarDays: number
   /** 화면 기본 매매 규칙 (012-13 사용자 결정: E안+캔들) */
   defaultRule: StrategyRuleKind
+  notify: TrendNotifyConfig
+}
+
+/**
+ * 카카오톡 알림 구성 (012-13d 사용자 결정: TIGER 상세 1통 + 미국 시장 요약 1통)
+ * - detailTickers: 종목마다 지침 5장 형식(E안+캔들) 1통. name은 메시지 머리글 이름
+ * - summaryMarkets: 시장마다 기존 요약 형식(추세 규칙) 1통
+ */
+export interface TrendNotifyConfig {
+  detailTickers: ReadonlyArray<{ code: string; name: string }>
+  summaryMarkets: readonly MarketCode[]
 }
 
 /** 일별 시세 1건. date는 거래소 현지 기준 YYYY-MM-DD */
