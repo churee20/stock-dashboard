@@ -61,12 +61,19 @@ describe("computeIndicators", () => {
     expect(points[1]).toMatchObject({ up20: false, break20: false })
   })
 
-  it("돌파·이탈과 다음 거래일 5일선 매수를 만든다", () => {
+  it("5일선 매수는 돌파한 당일에 난다", () => {
     // 단기선(2일): [-, 7.5, 7.5, 15] / 종가 [10, 5, 10, 20]
     const points = computeIndicators(toPrices([10, 5, 10, 20]), params)
     expect(points[2].cross5up).toBe(true) // 5 ≤ 7.5 → 10 > 7.5
-    expect(points[3].buy5).toBe(true) // 돌파 다음 거래일
-    expect(points[2].buy5).toBe(false)
+    expect(points[2].buy5).toBe(true) // 돌파 당일
+    expect(points[3].buy5).toBe(false) // 다음 거래일에는 다시 내지 않음
+  })
+
+  it("돌파 다음 날 5일선 아래로 떨어지면 그날은 5일선 이탈만 난다 (12/11 TIGER 사례)", () => {
+    // 단기선(2일): [-, 7.5, 7.5, 7] / 종가 [10, 5, 10, 4] → 3일차 돌파, 4일차 4 < 7
+    const points = computeIndicators(toPrices([10, 5, 10, 4]), params)
+    expect(points[2].buy5).toBe(true)
+    expect(points[3]).toMatchObject({ buy5: false, break5: true })
   })
 
   it("trendUp은 장기선이 slopeLookback 전보다 높을 때만 참", () => {

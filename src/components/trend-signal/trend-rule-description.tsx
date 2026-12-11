@@ -46,7 +46,7 @@ export function TrendRuleDescription({ rule, startDate, params, includeIntraday 
         <section className="flex flex-col gap-1">
           <h3 className="font-medium">개별 신호 (종가 기준)</h3>
           <ul className="list-disc pl-5 text-muted-foreground">
-            <li>5일선 매수: 종가가 MA{shortMa}를 아래에서 위로 돌파한 다음 거래일</li>
+            <li>5일선 매수: 종가가 MA{shortMa}를 아래에서 위로 돌파한 당일</li>
             <li>5일선 이탈: 종가가 MA{shortMa} 위에서 아래로 내려감</li>
             <li>20일선 돌파 / 이탈: 종가가 MA{longMa}를 위로 돌파 / 아래로 이탈</li>
           </ul>

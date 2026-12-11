@@ -99,9 +99,9 @@ export interface IndicatorPoint {
   ma20: number | null
   /** 장기선이 slopeLookback 거래일 전보다 높으면 true */
   trendUp: boolean
-  /** 5일선 돌파 (5일선 매수 계산용, 화면 표시 안 함) */
+  /** 5일선 돌파 (화면에는 buy5로 표시) */
   cross5up: boolean
-  /** 5일선 매수 = 전 거래일 cross5up */
+  /** 5일선 매수 = 당일 cross5up (2026-12-11부터 당일 기준) */
   buy5: boolean
   /** 5일선 이탈 */
   break5: boolean

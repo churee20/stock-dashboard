@@ -50,7 +50,8 @@ function crossedDown(
 /**
  * MA·상승 추세·개별 신호를 계산한다 (요구사항 4·5절).
  * 입력은 날짜 오름차순이며 워밍업 구간을 포함해야 한다.
- * 표시 기간 첫날의 5일선 매수는 워밍업 마지막 날의 돌파에 의존하므로, 반드시 전 구간을 계산한 뒤 sliceDisplayRange로 자른다.
+ * 모든 신호는 당일 종가로 판단한다(5일선 매수 = 당일 5일선 돌파, 2026-12-11 사용자 결정).
+ * 표시 기간 첫날의 신호는 워밍업 마지막 날 값에 의존하므로, 반드시 전 구간을 계산한 뒤 sliceDisplayRange로 자른다.
  */
 export function computeIndicators(
   prices: readonly DailyPrice[],
@@ -74,6 +75,7 @@ export function computeIndicators(
     const ma20 = longMa[index]
     const past = index >= params.slopeLookback ? longMa[index - params.slopeLookback] : null
     const prev = index > 0 ? points[index - 1] : undefined
+    const cross5up = prev ? crossedUp(prev.close, prev.ma5, price.close, ma5) : false
 
     points.push({
       date: price.date,
@@ -82,8 +84,8 @@ export function computeIndicators(
       ma5,
       ma20,
       trendUp: ma20 !== null && past !== null && ma20 > past,
-      cross5up: prev ? crossedUp(prev.close, prev.ma5, price.close, ma5) : false,
-      buy5: prev ? prev.cross5up : false,
+      cross5up,
+      buy5: cross5up,
       break5: prev ? crossedDown(prev.close, prev.ma5, price.close, ma5) : false,
       up20: prev ? crossedUp(prev.close, prev.ma20, price.close, ma20) : false,
       break20: prev ? crossedDown(prev.close, prev.ma20, price.close, ma20) : false,
